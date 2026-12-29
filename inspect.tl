@@ -181,19 +181,20 @@ local function getKeys(t: table): {any}, integer, integer
    return keys, keysLen, seqLen
 end
 
-local function countCycles(x: any, cycles: {any:integer}, depth: integer): nil
+local function countCycles(x: any, cycles: {any:integer}, depth: integer, seenDepths: {any:integer}): nil
    if x is table then
-      if cycles[x] then
-         cycles[x] = cycles[x] + 1
-      else
-         cycles[x] = 1
-         if depth > 0 then
-            for k,v in rawpairs(x) do
-               countCycles(k, cycles, depth - 1)
-               countCycles(v, cycles, depth - 1)
-            end
-            countCycles(getmetatable(x), cycles, depth - 1)
+      cycles[x] = (cycles[x] or 0) + 1
+      -- A table first reached at the depth limit has not had its contents
+      -- counted yet. If it is reached again with more depth remaining
+      -- (for example through a shallower reference), count them then;
+      -- otherwise putValue can meet tables that are missing from cycles.
+      if depth > 0 and depth > (seenDepths[x] or 0) then
+         seenDepths[x] = depth
+         for k,v in rawpairs(x) do
+            countCycles(k, cycles, depth - 1, seenDepths)
+            countCycles(v, cycles, depth - 1, seenDepths)
          end
+         countCycles(getmetatable(x), cycles, depth - 1, seenDepths)
       end
    end
 end
@@ -351,7 +352,7 @@ function inspect.inspect(root: any, options: inspect.Options): string
    end
 
    local cycles = {}
-   countCycles(root, cycles, depth)
+   countCycles(root, cycles, depth, {})
 
    local inspector = setmetatable({
       buf              = buffnew(),

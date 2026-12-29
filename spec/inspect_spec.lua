@@ -251,6 +251,26 @@ describe( 'inspect', function()
           }
         ]]), inspect(keys, {depth = 4}))
       end)
+
+      it('handles a shared table first reached at the depth limit', function()
+        -- The shared table is first reached beyond the depth limit, so its
+        -- contents are only counted when it is reached again, shallower.
+        -- This used to error with "attempt to compare number with nil".
+        local shared = { s = { 1 } }
+        local root = { deep = { x = { y = shared } }, shallow = shared }
+        assert.equals(unindent([[
+          {
+            deep = {
+              x = {
+                y = {...}
+              }
+            },
+            shallow = <1>{
+              s = { 1 }
+            }
+          }
+        ]]), inspect(root, {depth = 3}))
+      end)
     end)
 
     describe('the newline option', function()
